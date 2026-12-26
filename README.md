@@ -8,6 +8,7 @@ Personal machine configuration, kept in git so it can be reapplied on other mach
 | --- | --- |
 | `ptyxis/` | Ptyxis terminal: Tokyo Night palette, font and profile settings |
 | `openrgb/` | OpenRGB: Day/Night lighting profiles, chosen by time at login |
+| [1Password](#1password) | Install steps for the desktop app and CLI (no files) |
 
 ## Ptyxis
 
@@ -175,3 +176,56 @@ by hand. Details: OpenRGB's
   is gone after a reboot, and recreated it on each launch.
 - Profiles are in the 1.x JSON format, which 1.0rc2 cannot read. Newer versions
   convert old `.orp` profiles on first start and rename them to `.orp.bak`.
+
+## 1Password
+
+Install the desktop app and the `op` CLI from 1Password's own apt repository
+(amd64), not the snap: the snap lags behind and is sandboxed, which limits
+integrations such as the CLI and the SSH agent.
+
+### Install
+
+Download the signing key and check its fingerprint:
+
+```sh
+curl -fsS https://downloads.1password.com/linux/keys/1password.asc -o /tmp/1password.asc
+gpg --show-keys --with-fingerprint /tmp/1password.asc
+# expect 3FEF 9748 469A DBE1 5DA7  CA80 AC2D 6274 2012 EA22
+```
+
+If it matches, add the key, the repository and the package signature policy, then
+install:
+
+```sh
+gpg --dearmor < /tmp/1password.asc | sudo tee /usr/share/keyrings/1password-archive-keyring.gpg > /dev/null
+
+echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/1password-archive-keyring.gpg] https://downloads.1password.com/linux/debian/amd64 stable main' \
+  | sudo tee /etc/apt/sources.list.d/1password.list > /dev/null
+
+sudo mkdir -p /etc/debsig/policies/AC2D62742012EA22 /usr/share/debsig/keyrings/AC2D62742012EA22
+curl -fsS https://downloads.1password.com/linux/debian/debsig/1password.pol \
+  | sudo tee /etc/debsig/policies/AC2D62742012EA22/1password.pol > /dev/null
+sudo cp /usr/share/keyrings/1password-archive-keyring.gpg /usr/share/debsig/keyrings/AC2D62742012EA22/debsig.gpg
+
+sudo apt update && sudo apt install 1password 1password-cli
+```
+
+Both packages update with `sudo apt update && sudo apt upgrade`. Restart
+1Password afterwards to use the new version.
+
+### Connect the CLI
+
+1. Sign in to the app. This needs the Secret Key (Emergency Kit or another
+   signed-in device) and the account password.
+2. Turn on **Settings > Security > Unlock using system authentication**.
+3. Turn on **Settings > Developer > Integrate with 1Password CLI**.
+4. Run `op vault list` and approve the prompt; it should list the vaults.
+
+### Replacing the snap
+
+The new app does not pick up the snap's sign-in, so keep the snap until the new
+one works:
+
+1. Quit the snap version, including from the tray.
+2. Install as above, start `/opt/1Password/1password` and sign in.
+3. Check that all vaults are there, then run `sudo snap remove 1password`.
