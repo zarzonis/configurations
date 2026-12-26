@@ -23,9 +23,18 @@ Apply on a new machine:
 ./ptyxis/install.sh
 ```
 
-It installs the palette and sets the font, `interface-style`, `bold-is-bright`
-and `opacity`, resolving the profile UUID locally (it differs per machine).
-Launch Ptyxis at least once first so a default profile exists.
+It installs the palette and font, creates a separate **Tokyo Night** profile
+(palette, `bold-is-bright`, `opacity`) and makes it the default. Existing
+profiles are left as they are; if Ptyxis has never been launched, a stock
+`Default` profile is created too. Re-running updates the same profile, found by
+its label (`PROFILE_NAME` in `settings.env`).
+
+To go back, pick another profile as the default in Ptyxis under
+Preferences > Profiles.
+
+Ptyxis has no per-profile font or `interface-style`, so those two are app-wide.
+The script changes them only if the wanted values are not already in effect
+(the font may already come from the system monospace font).
 
 ### Palette format notes
 
@@ -79,7 +88,7 @@ pinned nerd-fonts release instead:
 To bump the font version, change `NERD_FONTS_VERSION` and take the new checksum
 from that release's `SHA-256.txt`.
 
-Needs `curl`, `unzip`, `sha256sum`, `fc-cache` and `dconf`; the script checks
+Needs `curl`, `unzip`, `sha256sum`, `fc-cache`, `dconf` and `gsettings`; the script checks
 for each and names the one that is missing.
 
 ## OpenRGB

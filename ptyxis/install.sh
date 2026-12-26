@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the Ptyxis palette, font and matching settings on this machine.
+# Install the Ptyxis palette and font, and add a default profile that uses them.
 #
 # Usage: ./ptyxis/install.sh [--force-font] [--skip-font]
 #   --force-font  re-download and reinstall the font even if already present
@@ -98,29 +98,78 @@ install_palette() {
   echo "installed palette -> $dest/$PALETTE_NAME.palette"
 }
 
-apply_settings() {
-  need dconf
-  dconf write /org/gnome/Ptyxis/font-name "'$FONT_NAME'"
-  dconf write /org/gnome/Ptyxis/use-system-font false
-  dconf write /org/gnome/Ptyxis/interface-style "'$INTERFACE_STYLE'"
+PTYXIS=/org/gnome/Ptyxis
 
-  # Per-profile settings: the UUID differs on every machine, so read it.
-  local uuid pr
-  uuid="$(dconf read /org/gnome/Ptyxis/default-profile-uuid | tr -d "'")"
-  if [[ -z "$uuid" ]]; then
-    echo "no default Ptyxis profile yet -- launch Ptyxis once, then re-run" >&2
-    exit 1
+new_uuid() { tr -d '-' < /proc/sys/kernel/random/uuid; }
+
+# Profile UUIDs known to Ptyxis, one per line.
+profile_uuids() { dconf read "$PTYXIS/profile-uuids" | { grep -o "'[^']*'" || true; } | tr -d "'"; }
+
+add_profile() {  # uuid label
+  local list
+  list="$( { profile_uuids; echo "$1"; } | sed "s/.*/'&'/" | paste -sd, -)"
+  dconf write "$PTYXIS/Profiles/$1/label" "'$2'"
+  dconf write "$PTYXIS/profile-uuids" "[$list]"
+}
+
+# Font and light/dark style exist only app-wide, so they affect every profile.
+# Write them only when they are not already in effect.
+apply_app_settings() {
+  local font style
+  if [[ "$(gsettings get org.gnome.Ptyxis use-system-font)" == true ]]; then
+    font="$(gsettings get org.gnome.desktop.interface monospace-font-name)"
+  else
+    font="$(gsettings get org.gnome.Ptyxis font-name)"
   fi
-  pr="/org/gnome/Ptyxis/Profiles/$uuid/"
+  if [[ "$font" != "'$FONT_NAME'" ]]; then
+    dconf write "$PTYXIS/font-name" "'$FONT_NAME'"
+    dconf write "$PTYXIS/use-system-font" false
+    echo "set font for all profiles: $FONT_NAME (was $font)"
+  fi
+  style="$(gsettings get org.gnome.Ptyxis interface-style)"
+  if [[ "$style" != "'$INTERFACE_STYLE'" ]]; then
+    dconf write "$PTYXIS/interface-style" "'$INTERFACE_STYLE'"
+    echo "set style for all profiles: $INTERFACE_STYLE (was $style)"
+  fi
+}
+
+# Put the settings in a profile of our own and make it the default. Existing
+# profiles are never modified. Re-running reuses the profile with our label.
+apply_profile() {
+  local uuid="" u pr
+
+  # Ptyxis creates its stock profile only when the list is empty. If it has
+  # never run, add one so there is still an untouched profile to go back to.
+  if [[ -z "$(profile_uuids)" ]]; then
+    add_profile "$(new_uuid)" "Default"
+    echo "created stock profile 'Default'"
+  fi
+
+  for u in $(profile_uuids); do
+    if [[ "$(dconf read "$PTYXIS/Profiles/$u/label")" == "'$PROFILE_NAME'" ]]; then
+      uuid="$u"
+      break
+    fi
+  done
+  if [[ -z "$uuid" ]]; then
+    uuid="$(new_uuid)"
+    add_profile "$uuid" "$PROFILE_NAME"
+    echo "created profile '$PROFILE_NAME'"
+  fi
+
+  pr="$PTYXIS/Profiles/$uuid/"
   dconf write "${pr}palette" "'$PALETTE_NAME'"
   dconf write "${pr}bold-is-bright" "$BOLD_IS_BRIGHT"
   dconf write "${pr}opacity" "$OPACITY"
-  echo "configured profile $uuid"
+  dconf write "$PTYXIS/default-profile-uuid" "'$uuid'"
+  echo "default profile is now '$PROFILE_NAME' ($uuid)"
 }
 
+need dconf; need gsettings
 [[ $SKIP_FONT -eq 1 ]] && echo "skipping font" || install_font
 install_palette
-apply_settings
+apply_app_settings
+apply_profile
 
 echo
 echo "Done. If an existing Ptyxis window still shows the old colors, quit Ptyxis"
