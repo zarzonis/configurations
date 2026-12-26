@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpenRGB (time-based profile)
+Comment=Apply Day by day and Night otherwise
+Icon=@HOME@/.local/share/icons/hicolor/128x128/apps/org.openrgb.OpenRGB.png
+Exec=@HOME@/.local/bin/openrgb-startup
+Terminal=false
+X-GNOME-Autostart-Delay=5

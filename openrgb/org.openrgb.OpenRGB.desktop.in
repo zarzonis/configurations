@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OpenRGB
+Comment=Control RGB lighting
+Icon=@HOME@/.local/share/icons/hicolor/128x128/apps/org.openrgb.OpenRGB.png
+Exec=@HOME@/AppImages/OpenRGB.AppImage
+Terminal=false
+Categories=Utility;
+StartupWMClass=openrgb

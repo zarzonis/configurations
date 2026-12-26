@@ -1,0 +1,15 @@
+#!/bin/bash
+# Start OpenRGB in the tray with a profile chosen by the time of day.
+# 07:00-17:59 -> Day, otherwise -> Night
+APP="${OPENRGB_APP:-$HOME/AppImages/OpenRGB.AppImage}"
+DAY_START=7
+DAY_END=18
+
+hour=$(date +%-H)
+if (( hour >= DAY_START && hour < DAY_END )); then
+    profile=Day
+else
+    profile=Night
+fi
+
+exec "$APP" --startminimized --profile "$profile"

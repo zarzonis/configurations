@@ -7,6 +7,7 @@ Personal machine configuration, kept in git so it can be reapplied on other mach
 | Path | What |
 | --- | --- |
 | `ptyxis/` | Ptyxis terminal: Tokyo Night palette, font and profile settings |
+| `openrgb/` | OpenRGB: Day/Night lighting profiles, chosen by time at login |
 
 ## Ptyxis
 
@@ -80,3 +81,88 @@ from that release's `SHA-256.txt`.
 
 Needs `curl`, `unzip`, `sha256sum`, `fc-cache` and `dconf`; the script checks
 for each and names the one that is missing.
+
+## OpenRGB
+
+Starts OpenRGB in the tray at login and applies a profile to all devices:
+
+| Login time | Profile | Colour |
+| --- | --- | --- |
+| 07:00-17:59 | `Day` | white `#FFFFFF` |
+| 18:00-06:59 | `Night` | amber `#EC9822` |
+
+The profile is picked once, at login; it does not switch while the PC stays on.
+
+Quit OpenRGB if it is running, then apply:
+
+```sh
+./openrgb/install.sh
+```
+
+It downloads the OpenRGB AppImage pinned in `settings.env` (checksum verified)
+and installs the profiles, an app menu launcher and the autostart entry. Files
+it replaces are kept next to the original as `*.bak`. `--skip-app` leaves the
+AppImage alone. Needs `curl` and `sha256sum`.
+
+It also sets up access to the RAM (see [Device access](#device-access)), asking
+for `sudo` only if something is missing. **Reboot if it tells you to**;
+`--skip-system` skips this part.
+
+| File | Installed to |
+| --- | --- |
+| AppImage (downloaded) | `~/AppImages/OpenRGB.AppImage` |
+| `profiles/*.json` | `~/.config/OpenRGB/profiles/` |
+| `openrgb-startup` | `~/.local/bin/` |
+| `org.openrgb.OpenRGB.desktop.in` | `~/.local/share/applications/` |
+| `openrgb-startup.desktop.in` | `~/.config/autostart/` |
+
+### Changing things
+
+- **Hours:** edit `DAY_START` / `DAY_END` in `openrgb/openrgb-startup`, then
+  re-run `install.sh`.
+- **Colours:** save over `Day` or `Night` in OpenRGB, then copy the result back:
+  `cp ~/.config/OpenRGB/profiles/{Day,Night}.json openrgb/profiles/`
+- **Version:** follow the comment in `settings.env`.
+
+### Different hardware
+
+The profiles only match the devices they were saved on: four ENE DRAM sticks and
+a Gigabyte X570 AORUS PRO. On another machine, set the colours in OpenRGB and
+save them as `Day` and `Night`; the script and launchers work unchanged. Include
+every device when saving: one missing from a profile keeps its previous colours.
+
+### Device access
+
+RGB RAM is controlled over SMBus (I2C), which OpenRGB cannot reach by default.
+`install.sh` sets up whatever is missing:
+
+| What | Why |
+| --- | --- |
+| `i2c-tools` package | I2C utilities, recommended by OpenRGB |
+| `i2c-dev` + `i2c-piix4` (AMD) or `i2c-i801` (Intel) modules | Expose the SMBus as `/dev/i2c-*`; usually built in or loaded automatically |
+| OpenRGB udev rules | Access without root |
+| `acpi_enforce_resources=lax` kernel option (Gigabyte boards only) | The firmware reserves the SMBus address range, so the kernel blocks the driver |
+
+The kernel option goes in `/etc/default/grub.d/openrgb.cfg`. It relaxes a kernel
+safety check, so it is only added on Gigabyte boards; to undo it, delete that
+file, run `sudo update-grub` and reboot.
+
+If the RAM is still missing from OpenRGB:
+
+```sh
+grep -o acpi_enforce_resources=lax /proc/cmdline   # is the option active?
+sudo i2cdetect -l                                  # expect "SMBus PIIX4 adapter" on AMD
+journalctl -b -k | grep -iE 'piix4|OpRegion'       # conflicts and driver messages
+```
+
+On a non-Gigabyte board whose log shows an `OpRegion` conflict, add the option
+by hand. Details: OpenRGB's
+[SMBus access guide](https://codeberg.org/OpenRGB/OpenRGB/src/branch/master/Documentation/SMBusAccess.md).
+
+### Notes
+
+- **Leave OpenRGB's own "Start at Login" off.** With the 1.0rc2 AppImage it
+  wrote an autostart entry pointing at the temporary `/tmp/.mount_*` path, which
+  is gone after a reboot, and recreated it on each launch.
+- Profiles are in the 1.x JSON format, which 1.0rc2 cannot read. Newer versions
+  convert old `.orp` profiles on first start and rename them to `.orp.bak`.
