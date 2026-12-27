@@ -161,6 +161,7 @@ apply_profile() {
   dconf write "${pr}palette" "'$PALETTE_NAME'"
   dconf write "${pr}bold-is-bright" "$BOLD_IS_BRIGHT"
   dconf write "${pr}opacity" "$OPACITY"
+  dconf write "${pr}preserve-directory" "'$PRESERVE_DIRECTORY'"
   dconf write "$PTYXIS/default-profile-uuid" "'$uuid'"
   echo "default profile is now '$PROFILE_NAME' ($uuid)"
 }

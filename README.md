@@ -25,7 +25,8 @@ Apply on a new machine:
 ```
 
 It installs the palette and font, creates a separate **Tokyo Night** profile
-(palette, `bold-is-bright`, `opacity`) and makes it the default. Existing
+(palette, `bold-is-bright`, `opacity`, `preserve-directory`) and makes it the
+default. New windows and tabs start in `~`. Existing
 profiles are left as they are; if Ptyxis has never been launched, a stock
 `Default` profile is created too. Re-running updates the same profile, found by
 its label (`PROFILE_NAME` in `settings.env`).
